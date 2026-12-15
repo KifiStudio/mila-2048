@@ -66,13 +66,13 @@ class Game {
   get peak(){return Math.max(...this.tiles)}
 }
 
-const API = ""; // URL HTTPS del Worker, sin la diagonal final.
+const API = "https://mila-2048-records.artools.workers.dev";
 const endpoint=API.replace(/\/$/,"");
 const $=id=>document.getElementById(id), board=$('board'), status=$('record-status'), form=$('submit-score');
 const cells=Array.from({length:16},()=>{const s=document.createElement('span');s.className='tile';board.append(s);return s});
 const fmt=new Intl.NumberFormat('es-MX');
 const keys={ArrowLeft:0,ArrowRight:1,ArrowUp:2,ArrowDown:3,a:0,d:1,w:2,s:3};
-let game,moves='',ticket='',saved=false,sending=false,startVersion=0,moving=false;
+let game,moves='',ticket='',saved=false,sending=false,startVersion=0,starting=false;
 let best=0;
 try{best=Number(localStorage.getItem('mila-2048-best'))||0}catch{}
 function draw(){
@@ -89,13 +89,14 @@ async function query(path,data){
  return j;
 }
 async function start(){
- const version=++startVersion;ticket='';moves='';saved=false;moving=false;sending=false;
- status.textContent='';game=new Game(crypto.getRandomValues(new Uint32Array(1))[0]);draw();
+ const version=++startVersion;ticket='';moves='';saved=false;starting=Boolean(endpoint);sending=false;
+ status.textContent=starting?'Conectando a los récords…':'';game=new Game(crypto.getRandomValues(new Uint32Array(1))[0]);draw();
  if(!endpoint)return;
- try{const run=await query('/start',{});if(version!==startVersion||moving)return;game=new Game(run.seed);ticket=run.ticket;draw()}
+ try{const run=await query('/start',{});if(version!==startVersion)return;game=new Game(run.seed);ticket=run.ticket;status.textContent=''}
  catch{if(version===startVersion)status.textContent='Puedes jugar. Esta partida no se pudo conectar a la tabla.'}
+ finally{if(version===startVersion){starting=false;draw()}}
 }
-function move(dir){if(game.over)return;moving=true;if(game.move(dir)){if(ticket)moves+=dir;draw()}}
+function move(dir){if(starting||game.over)return;if(game.move(dir)){if(ticket)moves+=dir;draw()}}
 document.querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>move(Number(b.dataset.dir)));
 $('restart').onclick=()=>{if(!game.score||game.over||confirm('¿Empezar otra partida?'))void start()};
 document.addEventListener('keydown',e=>{if(e.altKey||e.ctrlKey||e.metaKey||e.target.closest('input,textarea')||!Object.hasOwn(keys,e.key))return;e.preventDefault();move(keys[e.key])});
