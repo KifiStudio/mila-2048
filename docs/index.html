@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080c29">
+<title>2048 · Mila</title>
+<style>
+:root{color-scheme:dark;--bg:#080c29;--panel:#19314a;--line:#294d63;--aqua:#5afbe6;--light:#f7f7ff;--muted:#b5c6bd;--green:#197984;--amber:#ffd700}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--light);font:16px system-ui,sans-serif}
+main{max-width:990px;margin:auto;padding:24px clamp(15px,4vw,38px) 42px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.brand{color:var(--aqua);font-weight:700}.brand small{color:var(--muted);font-size:.75rem;font-weight:500;margin-left:8px}
+h1{font-size:clamp(2.4rem,7vw,3.3rem);line-height:1;margin:0;color:var(--aqua);letter-spacing:.025em}
+.game{display:grid;grid-template-columns:1fr minmax(280px,1.35fr);gap:clamp(18px,5vw,64px);align-items:center;margin:22px auto}
+.sidebar{display:grid;gap:20px;justify-items:start}
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(5px,1.5vw,11px);touch-action:none;user-select:none}
+.tile{display:grid;place-items:center;aspect-ratio:1.13;background:var(--panel);border-radius:9px;font-weight:750;font-size:clamp(1.18rem,4.9vw,2.6rem);font-variant-numeric:tabular-nums}
+.tile[data-level="small"]{background:var(--line)}.tile[data-level="big"],.tile[data-level="goal"]{background:var(--green)}.tile[data-level="goal"]{color:var(--amber)}
+.tile.long{font-size:clamp(.95rem,3.7vw,2.2rem)}
+button,input{font:inherit}button{appearance:none;border:1px solid transparent;background:var(--panel);color:var(--light);border-radius:9px;min-height:43px;padding:8px 13px;font-weight:650;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--aqua)}button:focus-visible,input:focus-visible,.board:focus-visible{outline:2px solid var(--aqua);outline-offset:3px}button:active:not(:disabled){filter:brightness(1.3)}button:disabled{opacity:.55;cursor:default}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;width:100%}.pad button{background:var(--green);font-size:.9rem;min-width:0;padding:8px 4px}.up,.down{grid-column:2}.left{grid-column:1;grid-row:2}.right{grid-column:3;grid-row:2}.down{grid-row:3}
+.stats{display:grid;gap:6px;color:var(--muted);font-variant-numeric:tabular-nums}.stats b{padding-left:5px;color:var(--light)}.score{color:var(--aqua)}#state{color:var(--amber);min-height:1.25em;margin:0}
+.records{border-top:1px solid var(--line);padding-top:12px;max-width:500px;margin-left:auto}.records h2{font-size:1.1rem;color:var(--aqua)}.records p,.records small{color:var(--muted)}.records ol{padding-inline-start:26px;font-variant-numeric:tabular-nums}.records li{padding:5px;border-bottom:1px solid var(--line)}.records li b{float:right}
+form{display:flex;flex-wrap:wrap;gap:7px;align-items:center}form input{color:var(--light);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:43px;width:min(100%,185px);padding:8px}
+[hidden]{display:none!important}footer{margin-top:26px;color:var(--muted);font-size:.76rem}a{color:var(--aqua)}
+@media(max-width:630px){.game{display:flex;flex-direction:column;gap:14px;align-items:stretch;margin:16px auto}.sidebar{display:contents}h1{order:0}.stats{order:1;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px 12px}.board{order:2}.pad{order:3;max-width:360px;align-self:center}#state{order:4}.pad button{min-height:41px}.records{margin:0}}
+</style>
+</head>
+<body><main>
+<header><div class="brand">Mila <small>JUEGOS / TAB5</small></div><button type="button" id="restart">Nueva partida</button></header>
+<section class="game" aria-label="Juego 2048"><div class="sidebar">
+<h1>2048</h1>
+<div class="pad" aria-label="Controles">
+<button class="up" data-dir="2" aria-label="Arriba">↑ Arriba</button><button class="left" data-dir="0" aria-label="Izquierda">← Izquierda</button>
+<button class="right" data-dir="1" aria-label="Derecha">Derecha →</button><button class="down" data-dir="3" aria-label="Abajo">↓ Abajo</button>
+</div>
+<div class="stats"><span class="score">Puntos: <b id="score">0</b></span><span>Récord en este equipo: <b id="best">0</b></span></div>
+<p id="state" role="status"></p></div>
+<div id="board" class="board" tabindex="0" aria-label="Tablero 4 por 4. Usa las flechas o desliza."></div>
+</section>
+<section class="records" aria-label="Récords compartidos"><h2>Récords compartidos</h2>
+<p id="ranking" role="status">Buscando tabla de récords…</p><ol id="list"></ol>
+<form id="submit-score" hidden><label for="alias">Alias público</label><input id="alias" maxlength="16" required autocomplete="off" placeholder="Tu alias"><button>Guardar puntuación</button></form>
+<small id="record-status" role="status"></small></section>
+<footer>Adaptación web del 2048 de Mila para M5Stack Tab5. Basado en el juego de <a href="https://gabrielecirulli.github.io/2048/">Gabriele Cirulli</a>.</footer>
+</main>
+<script type="module">
+/* Port of Puzzle2048 in Mila Tab5's Juegos.h; original game by Gabriele Cirulli. */
+class Game {
+  constructor(seed){this.tiles=Array(16).fill(0);this.score=0;this.rng=(seed>>>0)||1;this.spawn();this.spawn()}
+  random(){let r=this.rng; r^=r<<13;r^=r>>>17;r^=r<<5;return this.rng=r>>>0}
+  spawn(){const free=[];this.tiles.forEach((v,i)=>{if(!v)free.push(i)});if(free.length){const i=free[this.random()%free.length];this.tiles[i]=this.random()%10?2:4}}
+  move(dir){
+    if(!Number.isInteger(dir)||dir<0||dir>3)return false;
+    let changed=false;
+    for(let a=0;a<4;a++){
+      const idx=Array.from({length:4},(_,b)=>[a*4+b,a*4+3-b,b*4+a,(3-b)*4+a][dir]);
+      const list=idx.map(i=>this.tiles[i]).filter(Boolean), out=[];
+      for(let j=0;j<list.length;j++){let v=list[j];if(v===list[j+1]&&v<32768){v*=2;this.score+=v;j++}out.push(v)}
+      idx.forEach((i,j)=>{const v=out[j]??0;changed ||= this.tiles[i]!==v;this.tiles[i]=v});
+    }
+    if(changed)this.spawn();return changed;
+  }
+  get over(){return this.tiles.every((v,i)=>v&&(v>=32768||(!((i%4<3)&&v===this.tiles[i+1])&&!(i<12&&v===this.tiles[i+4]))))}
+  get peak(){return Math.max(...this.tiles)}
+}
+
+const API = ""; // URL HTTPS del Worker, sin la diagonal final.
+const endpoint=API.replace(/\/$/,"");
+const $=id=>document.getElementById(id), board=$('board'), status=$('record-status'), form=$('submit-score');
+const cells=Array.from({length:16},()=>{const s=document.createElement('span');s.className='tile';board.append(s);return s});
+const fmt=new Intl.NumberFormat('es-MX');
+const keys={ArrowLeft:0,ArrowRight:1,ArrowUp:2,ArrowDown:3,a:0,d:1,w:2,s:3};
+let game,moves='',ticket='',saved=false,sending=false,startVersion=0,moving=false;
+let best=0;
+try{best=Number(localStorage.getItem('mila-2048-best'))||0}catch{}
+function draw(){
+ game.tiles.forEach((v,i)=>{const el=cells[i];el.textContent=v||'';el.dataset.level=v>=2048?'goal':v>=32?'big':v?'small':'empty';el.classList.toggle('long',v>=10000);el.setAttribute('aria-label',v?String(v):'Vacío')});
+ if(game.score>best){best=game.score;try{localStorage.setItem('mila-2048-best',best)}catch{}}
+ $('score').textContent=fmt.format(game.score);$('best').textContent=fmt.format(best);
+ $('state').textContent=game.over?'Sin movimientos':game.peak>=2048?'Llegaste a 2048':'';
+ form.hidden=!(ticket&&game.over&&game.score>0&&!saved);form.querySelector('button').disabled=sending;
+}
+async function query(path,data){
+ const r=await fetch(endpoint+path,{cache:'no-store',signal:AbortSignal.timeout(7000),...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});
+ const j=await r.json();
+ if(!r.ok)throw new Error(j.error||'No se pudo conectar');
+ return j;
+}
+async function start(){
+ const version=++startVersion;ticket='';moves='';saved=false;moving=false;sending=false;
+ status.textContent='';game=new Game(crypto.getRandomValues(new Uint32Array(1))[0]);draw();
+ if(!endpoint)return;
+ try{const run=await query('/start',{});if(version!==startVersion||moving)return;game=new Game(run.seed);ticket=run.ticket;draw()}
+ catch{if(version===startVersion)status.textContent='Puedes jugar. Esta partida no se pudo conectar a la tabla.'}
+}
+function move(dir){if(game.over)return;moving=true;if(game.move(dir)){if(ticket)moves+=dir;draw()}}
+document.querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>move(Number(b.dataset.dir)));
+$('restart').onclick=()=>{if(!game.score||game.over||confirm('¿Empezar otra partida?'))void start()};
+document.addEventListener('keydown',e=>{if(e.altKey||e.ctrlKey||e.metaKey||e.target.closest('input,textarea')||!Object.hasOwn(keys,e.key))return;e.preventDefault();move(keys[e.key])});
+let first;
+board.addEventListener('pointerdown',e=>{if(!e.isPrimary)return;first=[e.clientX,e.clientY];board.setPointerCapture(e.pointerId)});
+board.addEventListener('pointercancel',()=>{first=null});
+board.addEventListener('pointerup',e=>{if(!first||!e.isPrimary)return;const x=e.clientX-first[0],y=e.clientY-first[1];first=null;if(Math.max(Math.abs(x),Math.abs(y))<22)return;move(Math.abs(x)>Math.abs(y)?x>0?1:0:y>0?3:2)});
+async function rankings(){
+ if(!endpoint){$('ranking').textContent='La tabla compartida aún no está conectada. Puedes jugar normalmente.';return}
+ try{const j=await query('/records');$('list').replaceChildren();$('ranking').textContent=j.records.length?'':'Todavía no hay récords.';
+ for(const row of j.records){const li=document.createElement('li'),b=document.createElement('b');li.append(document.createTextNode(row.alias+' '));b.textContent=fmt.format(row.score);li.append(b);$('list').append(li)}}catch{$('ranking').textContent='No se pudo cargar la tabla.'}
+}
+form.onsubmit=async e=>{e.preventDefault();if(sending||!ticket||saved||!game.over)return;
+ const version=startVersion; sending=true;draw();status.textContent='Guardando…';
+ try{await query('/records',{ticket,moves,alias:$('alias').value.trim()});await rankings();if(version===startVersion){saved=true;status.textContent='Puntuación guardada en la tabla compartida.'}}
+ catch(e){if(version===startVersion)status.textContent=e instanceof Error?e.message:'No se pudo guardar el récord.'}
+ finally{if(version===startVersion){sending=false;draw()}}
+};
+void start();void rankings();
+</script>
+</body></html>
