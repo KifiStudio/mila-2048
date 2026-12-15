@@ -1,0 +1,17 @@
+name = "mila-2048-records"
+main = "worker.mjs"
+compatibility_date = "2026-12-15"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGIN = "https://kifistudio.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mila-2048-records"
+database_id = "REEMPLAZAR_CON_ID_D1"
+
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "2048"
+simple = { limit = 20, period = 60 }
